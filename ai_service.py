@@ -98,13 +98,18 @@ def call_ai(prompt):
             timeout=180
         )
 
-        response.raise_for_status()
+    if response.status_code != 200:
+        try:
+         error_detail = response.json()
+        except ValueError:
+            error_detail = response.text
 
-        result = response.json()
+        raise RuntimeError(
+        f"智谱 API 返回错误，状态码：{response.status_code}，详情：{error_detail}"
+    )
+    
+        return response.json()["choices"][0]["message"]["content"]
 
-        print(f"智谱 API 调用耗时：{time.time() - start_time:.2f}秒")
-
-        return result["choices"][0]["message"]["content"]
 
     # 没有 API Key 时使用本地 Ollama
     else:
