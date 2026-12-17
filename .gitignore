@@ -1,0 +1,28 @@
+# Python缓存
+__pycache__/
+*.pyc
+
+# Python虚拟环境
+.venv/
+venv/
+
+# 用户上传的PDF
+uploads/
+
+# 测试生成的文件
+summary.txt
+
+# 系统文件
+.DS_Store
+Thumbs.db
+
+# Streamlit敏感配置
+.streamlit/secrets.toml
+
+# 环境变量和敏感配置
+.env
+.env.*
+!.env.example
+
+# 测试输出目录
+outputs/
