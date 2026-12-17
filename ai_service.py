@@ -55,86 +55,57 @@ def split_text(text, chunk_size=CHUNK_SIZE):
     return chunks
 
 def call_ai(prompt):
-    """根据运行环境选择云端智谱 API 或本地 Ollama"""
+    import os
+    import streamlit as st
+    import requests
 
-    import time
-    start_time = time.time()
-
-    # 尝试读取 Streamlit Secrets 中的 API Key
     api_key = os.getenv("ZHIPU_API_KEY")
 
-    try:
-        import streamlit as st
-        if not api_key:
-            api_key = st.secrets.get("ZHIPU_API_KEY")
-    except Exception:
-        pass
+    if not api_key:
+        try:
+            api_key = st.secrets["ZHIPU_API_KEY"]
+        except Exception:
+            api_key = None
 
-    # 有 API Key 时使用智谱云端模型
-    if api_key:
-
-        url = "https://open.bigmodel.cn/api/paas/v4/chat/completions"
-
-        headers = {
-            "Authorization": f"Bearer {api_key}",
-            "Content-Type": "application/json"
-        }
-
-        data = {
-            "model": "glm-4.7-flash",
-            "messages": [
-                {
-                    "role": "user",
-                    "content": prompt
-                }
-            ],
-            "stream": False
-        }
-
-        response = requests.post(
-            url,
-            headers=headers,
-            json=data,
-            timeout=180
+    # 云端没有读取到 Key 时，直接报出明确错误
+    if not api_key:
+        raise RuntimeError(
+            "没有读取到智谱 API Key，请检查 Streamlit Secrets 配置。"
         )
+
+    url = "https://open.bigmodel.cn/api/paas/v4/chat/completions"
+
+    headers = {
+        "Authorization": f"Bearer {api_key}",
+        "Content-Type": "application/json"
+    }
+
+    data = {
+        "model": "glm-4.7-flash",
+        "messages": [
+            {"role": "user", "content": prompt}
+        ],
+        "stream": False
+    }
+
+    response = requests.post(
+        url,
+        headers=headers,
+        json=data,
+        timeout=180
+    )
 
     if response.status_code != 200:
         try:
-         error_detail = response.json()
+            error_detail = response.json()
         except ValueError:
             error_detail = response.text
 
         raise RuntimeError(
-        f"智谱 API 返回错误，状态码：{response.status_code}，详情：{error_detail}"
-    )
-    
-        return response.json()["choices"][0]["message"]["content"]
-
-
-    # 没有 API Key 时使用本地 Ollama
-    else:
-
-        url = "http://localhost:11434/api/generate"
-
-        data = {
-            "model": "qwen3:8b",
-            "prompt": prompt,
-            "stream": False
-        }
-
-        response = requests.post(
-            url,
-            json=data,
-            timeout=600
+            f"智谱 API 错误，状态码：{response.status_code}，详情：{error_detail}"
         )
 
-        response.raise_for_status()
-
-        result = response.json()
-
-        print(f"Ollama 调用耗时：{time.time() - start_time:.2f}秒")
-
-        return result["response"]
+    return response.json()["choices"][0]["message"]["content"]
 
 
 def summarize_text(text,progress_callback=None):
