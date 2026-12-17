@@ -1,5 +1,5 @@
 import requests
-
+import os
 
 # 每个文本块最多约6000个字符
 CHUNK_SIZE = 6000
@@ -54,32 +54,82 @@ def split_text(text, chunk_size=CHUNK_SIZE):
 
     return chunks
 
-
 def call_ai(prompt):
-    """调用本地Qwen模型"""
-
-    url = "http://localhost:11434/api/generate"
-
-    data = {
-        "model": "qwen3:8b",
-        "prompt": prompt,
-        "stream": False
-    }
+    """根据运行环境选择云端智谱 API 或本地 Ollama"""
 
     import time
     start_time = time.time()
-    response = requests.post(
-        url,
-        json=data,
-        timeout=600
-    )
 
-    response.raise_for_status()
-    print(f"AI调用耗时：{time.time() - start_time:.2f}秒")
+    # 尝试读取 Streamlit Secrets 中的 API Key
+    api_key = os.getenv("ZHIPU_API_KEY")
 
-    result = response.json()
+    try:
+        import streamlit as st
+        if not api_key:
+            api_key = st.secrets.get("ZHIPU_API_KEY")
+    except Exception:
+        pass
 
-    return result["response"]
+    # 有 API Key 时使用智谱云端模型
+    if api_key:
+
+        url = "https://open.bigmodel.cn/api/paas/v4/chat/completions"
+
+        headers = {
+            "Authorization": f"Bearer {api_key}",
+            "Content-Type": "application/json"
+        }
+
+        data = {
+            "model": "glm-4.7-flash",
+            "messages": [
+                {
+                    "role": "user",
+                    "content": prompt
+                }
+            ],
+            "stream": False
+        }
+
+        response = requests.post(
+            url,
+            headers=headers,
+            json=data,
+            timeout=180
+        )
+
+        response.raise_for_status()
+
+        result = response.json()
+
+        print(f"智谱 API 调用耗时：{time.time() - start_time:.2f}秒")
+
+        return result["choices"][0]["message"]["content"]
+
+    # 没有 API Key 时使用本地 Ollama
+    else:
+
+        url = "http://localhost:11434/api/generate"
+
+        data = {
+            "model": "qwen3:8b",
+            "prompt": prompt,
+            "stream": False
+        }
+
+        response = requests.post(
+            url,
+            json=data,
+            timeout=600
+        )
+
+        response.raise_for_status()
+
+        result = response.json()
+
+        print(f"Ollama 调用耗时：{time.time() - start_time:.2f}秒")
+
+        return result["response"]
 
 
 def summarize_text(text,progress_callback=None):
